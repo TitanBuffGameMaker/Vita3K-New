@@ -72,7 +72,7 @@ private:
 
     // how much time should we wait after the last shader compilation
     // to update the disk-saved shader cache (in seconds)
-    static constexpr int pipeline_cache_save_delay = 15;
+    static constexpr int pipeline_cache_save_delay = 30;
 
     vk::PipelineCache pipeline_cache;
 

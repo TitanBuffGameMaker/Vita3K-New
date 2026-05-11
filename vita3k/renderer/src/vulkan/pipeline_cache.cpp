@@ -417,8 +417,13 @@ vk::PipelineShaderStageCreateInfo PipelineCache::retrieve_shader(const SceGxmPro
             lock.unlock();
 
             // we shouldn't need atomics and the compiler shouldn't be able to optimize this
-            while (*shader_module == shader_compiling)
-                std::this_thread::yield();
+            // Use exponential backoff: spin briefly then sleep to avoid burning CPU
+            for (uint32_t spin = 0; *shader_module == shader_compiling; ++spin) {
+                if (spin < 16)
+                    std::this_thread::yield();
+                else
+                    std::this_thread::sleep_for(std::chrono::microseconds(100));
+            }
         }
 
         if (*shader_module == nullptr)

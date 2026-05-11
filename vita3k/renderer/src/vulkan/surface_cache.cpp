@@ -508,9 +508,23 @@ std::optional<TextureLookupResult> VKSurfaceCache::retrieve_color_surface_as_tex
         vk::CommandBuffer cmd_buffer = context->prerender_cmd;
 
         if (casted == nullptr) {
-            // Try to crop + cast
-            casted_vec.resize(casted_vec.size() + 1);
-            casted = &casted_vec[casted_vec.size() - 1];
+            // Limit the casted texture cache to avoid unbounded GPU memory growth
+            constexpr size_t max_casted_textures = 8;
+            if (casted_vec.size() >= max_casted_textures) {
+                // Evict the oldest entry (smallest scene_timestamp)
+                size_t oldest_idx = 0;
+                for (size_t j = 1; j < casted_vec.size(); j++) {
+                    if (casted_vec[j].scene_timestamp < casted_vec[oldest_idx].scene_timestamp)
+                        oldest_idx = j;
+                }
+                vkutil::DestroyQueue &destroy_queue = state.frame().destroy_queue;
+                destroy_queue.add_buffer(casted_vec[oldest_idx].transition_buffer);
+                destroy_queue.add_image(casted_vec[oldest_idx].texture);
+                casted = &casted_vec[oldest_idx];
+            } else {
+                casted_vec.resize(casted_vec.size() + 1);
+                casted = &casted_vec[casted_vec.size() - 1];
+            }
             *casted = CastedTexture{
                 .cropped_x = start_x,
                 .cropped_y = start_sourced_line,
