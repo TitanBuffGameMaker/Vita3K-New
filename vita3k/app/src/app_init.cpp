@@ -400,6 +400,7 @@ bool init(EmuEnvState &state, Config &cfg, const Root &root_paths) {
     }
 
 #ifdef __ANDROID__
+    install_bundled_drivers();
     state.renderer->current_custom_driver = state.cfg.current_config.custom_driver_name;
 #endif
 

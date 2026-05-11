@@ -298,6 +298,29 @@ bool VKState::init() {
 }
 
 #ifdef __ANDROID__
+// Read a string value from a minimal JSON file without an external library
+static std::string read_json_string_value(const fs::path &json_path, const std::string &key) {
+    fs::ifstream f(json_path);
+    if (!f.is_open())
+        return {};
+    std::string content((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    const std::string search_key = "\"" + key + "\"";
+    size_t kp = content.find(search_key);
+    if (kp == std::string::npos)
+        return {};
+    size_t col = content.find(':', kp + search_key.size());
+    if (col == std::string::npos)
+        return {};
+    size_t vs = content.find('"', col + 1);
+    if (vs == std::string::npos)
+        return {};
+    vs++;
+    size_t ve = content.find('"', vs);
+    if (ve == std::string::npos)
+        return {};
+    return content.substr(vs, ve - vs);
+}
+
 static void *load_custom_adreno_driver(const std::string &driver_name) {
     const fs::path driver_path = fs::path(SDL_GetAndroidInternalStoragePath()) / "driver" / driver_name / "/";
 
@@ -308,15 +331,20 @@ static void *load_custom_adreno_driver(const std::string &driver_name) {
 
     std::string main_so_name;
     {
+        // Prefer driver_name.txt (written at install time); fall back to meta.json
         fs::path driver_name_file = driver_path / "driver_name.txt";
-        if (!fs::exists(driver_name_file)) {
-            LOG_ERROR("Could not find driver driver_name.txt");
-            return nullptr;
+        if (fs::exists(driver_name_file)) {
+            fs::ifstream name_file(driver_name_file, std::ios_base::in);
+            name_file >> main_so_name;
+            name_file.close();
+        } else {
+            main_so_name = read_json_string_value(driver_path / "meta.json", "libraryName");
         }
 
-        fs::ifstream name_file(driver_name_file, std::ios_base::in);
-        name_file >> main_so_name;
-        name_file.close();
+        if (main_so_name.empty()) {
+            LOG_ERROR("Could not resolve main .so for driver {} (no driver_name.txt or meta.json)", driver_name);
+            return nullptr;
+        }
     }
 
     const char *temp_dir = nullptr;
@@ -1444,8 +1472,11 @@ std::vector<std::string> VKState::get_gpu_list() {
     fs::create_directories(driver_path);
 
     for (const auto &entry : boost::make_iterator_range(fs::directory_iterator(driver_path), {})) {
-        if (fs::is_directory(entry.path()))
-            gpu_list.push_back(entry.path().filename().c_str());
+        if (!fs::is_directory(entry.path()))
+            continue;
+        // Show friendly name from meta.json if available, otherwise the folder name
+        const std::string meta_name = read_json_string_value(entry.path() / "meta.json", "name");
+        gpu_list.push_back(meta_name.empty() ? entry.path().filename().string() : meta_name);
     }
 
     return gpu_list;

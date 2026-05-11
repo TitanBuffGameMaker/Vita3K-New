@@ -25,6 +25,18 @@
 #include <limits>
 #include <map>
 #include <set>
+#include <type_traits>
+#include <unordered_map>
+
+// std::hash specialization for vk::Format (enum class — underlying type int32_t)
+namespace std {
+template <>
+struct hash<vk::Format> {
+    size_t operator()(vk::Format f) const noexcept {
+        return hash<underlying_type_t<vk::Format>>{}(static_cast<underlying_type_t<vk::Format>>(f));
+    }
+};
+} // namespace std
 
 struct SceGxmProgram;
 struct SceGxmFragmentProgram;
@@ -79,9 +91,9 @@ private:
     // first index: 0 if color is backed by memory, 1 otherwise
     // second index: 1 if depth-stencil is force loaded, 0 otherwise
     // third index: 1 if depth-stencil is force stored, 0 otherwise
-    std::map<vk::Format, vk::RenderPass> render_passes[2][2][2];
+    std::unordered_map<vk::Format, vk::RenderPass> render_passes[2][2][2];
     // render passes used along shader interlock
-    std::map<vk::Format, vk::RenderPass> shader_interlock_pass;
+    std::unordered_map<vk::Format, vk::RenderPass> shader_interlock_pass;
 
     // only used when accessing the shaders map
     std::mutex shaders_mutex;

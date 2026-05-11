@@ -24,8 +24,20 @@
 #include <vkutil/objects.h>
 
 #include <optional>
+#include <type_traits>
+#include <unordered_map>
 
 struct SwsContext;
+
+// Hash for std::pair<vk::ImageView, vk::ImageView> used by framebuffer_array.
+// Matches the bit_cast pattern already used in vkutil/objects.h for vk handles.
+struct VkImageViewPairHash {
+    size_t operator()(const std::pair<vk::ImageView, vk::ImageView> &p) const noexcept {
+        const size_t h1 = std::hash<uint64_t>{}(std::bit_cast<uint64_t>(p.first));
+        const size_t h2 = std::hash<uint64_t>{}(std::bit_cast<uint64_t>(p.second));
+        return h1 ^ (h2 * 2654435769ULL + 0x9e3779b97f4a7c15ULL + (h1 << 6) + (h1 >> 2));
+    }
+};
 
 namespace renderer::vulkan {
 
@@ -172,7 +184,7 @@ private:
     lru::Queue<ColorSurfaceCacheInfo> color_surface_queue;
     lru::Queue<DepthStencilSurfaceCacheInfo> ds_surface_queue;
 
-    std::map<std::pair<vk::ImageView, vk::ImageView>, Framebuffer> framebuffer_array;
+    std::unordered_map<std::pair<vk::ImageView, vk::ImageView>, Framebuffer, VkImageViewPairHash> framebuffer_array;
 
     // used with check_for_surface
     // contains the addresses of the surfaces that are the target

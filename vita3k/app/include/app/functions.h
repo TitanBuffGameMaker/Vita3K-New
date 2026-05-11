@@ -46,6 +46,7 @@ void error_dialog(const std::string &message, SDL_Window *window = nullptr);
 #ifdef __ANDROID__
 void add_custom_driver(EmuEnvState &emuenv);
 void remove_custom_driver(EmuEnvState &emuenv, const std::string &driver);
+void install_bundled_drivers();
 #endif
 
 void set_window_title(EmuEnvState &emuenv);
